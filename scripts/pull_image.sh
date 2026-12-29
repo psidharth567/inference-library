@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Pull the serving image(s) on this host, or on the given hosts over ssh.
 #   scripts/pull_image.sh                                   # default image, local
-#   scripts/pull_image.sh gpu-node001 gpu-node004 # default image on those hosts
-# The legacy presets use local-only images: copy them with scripts/copy_image.sh.
+#   scripts/pull_image.sh gpu-node-1 gpu-node-2             # default image on those hosts
 set -euo pipefail
 LIB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${LIB_ROOT}/.venv/bin/python"; [[ -x "${PY}" ]] || PY=python3

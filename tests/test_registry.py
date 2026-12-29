@@ -109,15 +109,6 @@ def test_resolve_path_hf_cache_then_repo_id(tmp_path, monkeypatch):
     assert resolve_model_path("qwen3-8b") == str(snap)
 
 
-def test_presets_sharing_a_repo_share_weights(tmp_path, monkeypatch):
-    d = tmp_path / "glm-5.3-flash"
-    d.mkdir()
-    (d / "config.json").write_text("{}")
-    (d / "model.safetensors.index.json").write_text("{}")
-    monkeypatch.setenv("INFERENCE_MODELS_DIR", str(tmp_path))
-    assert resolve_model_path("glm-5.3-flash-legacy") == str(d.resolve())
-
-
 def test_base_olmo_presets_pass_a_raw_chat_template():
     for key in ("olmo3-1125-32b", "olmo3-1025-7b", "olmo2-1124-13b", "olmo2-1124-7b"):
         args = build_vllm_args(REGISTRY[key], "/m")

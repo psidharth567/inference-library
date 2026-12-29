@@ -84,13 +84,23 @@ def test_deployment_single_server_uses_internal_dp(monkeypatch):
     assert args[args.index("--data-parallel-size") + 1] == "4"
 
 
-def test_legacy_presets_keep_image_env():
-    from inference_lib.server import LaunchPlan
+def test_keep_image_env_skips_the_launcher_defaults(monkeypatch):
+    from dataclasses import replace
 
-    for key, image in (
-        ("glm-5.3-flash-legacy", "toolkit/inference-glm53:12.8"),
-        ("deepseek-v4-flash-legacy", "vllm-dsv4-flash:cu130-breakable"),
-    ):
-        cmd = LaunchPlan(key, gpus=list(range(8)), docker=True).command()
-        assert image in cmd
-        assert not any(c.startswith(("LD_LIBRARY_PATH=", "VLLM_ENGINE_READY_TIMEOUT_S=")) for c in cmd), key
+    from inference_lib import server
+    from inference_lib.registry import REGISTRY
+
+    spec = replace(REGISTRY["qwen3-8b"], image="custom:1", keep_image_env=True)
+    monkeypatch.setitem(REGISTRY, "qwen3-8b", spec)
+    cmd = server.LaunchPlan("qwen3-8b", gpus=[0], docker=True).command()
+    assert "custom:1" in cmd
+    assert not any(c.startswith(("LD_LIBRARY_PATH=", "VLLM_ENGINE_READY_TIMEOUT_S=")) for c in cmd)
+
+
+def test_shared_prefixes_come_from_the_environment(monkeypatch):
+    from inference_lib.multinode import shared_prefixes
+
+    monkeypatch.delenv("INFERENCE_SHARED_DIRS", raising=False)
+    assert shared_prefixes() == ()
+    monkeypatch.setenv("INFERENCE_SHARED_DIRS", "/shared:/scratch/")
+    assert shared_prefixes() == ("/shared/", "/scratch/")

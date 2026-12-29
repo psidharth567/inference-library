@@ -668,4 +668,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
-    raise SystemExit(args.func(args))
+    try:
+        code = args.func(args)
+    except FileNotFoundError as error:
+        if os.environ.get("INFERENCE_DEBUG") == "1" or error.filename is None:
+            raise
+        print(f"error: file not found: {error.filename}", file=sys.stderr)
+        code = 2
+    raise SystemExit(code)

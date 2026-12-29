@@ -1,17 +1,14 @@
 # inference-lib — agent instructions
 
-Standalone vLLM serving + batch generation on 8xH100 nodes (driver 535). No dependency on any
-other toolkit library. Read `README.md` for the measured presets and the host constraints the
-launcher handles; this file covers how to use it.
+Standalone vLLM serving and batch generation on 8xH100 nodes. `docs/benchmarks.md` has the measured
+presets and `docs/serving.md` the host constraints the launcher handles. This file covers how to use it.
 
 ```bash
-export INFERENCE_LIB_ROOT=/shared/inference-library   # github.com/psidharth567/inference-library
-export PATH=$INFERENCE_LIB_ROOT/.venv/bin:$PATH      # bash scripts/setup_env.sh if missing
+export PATH=/path/to/inference-library/.venv/bin:$PATH   # bash scripts/setup_env.sh if missing
 ```
 
-GPU nodes: `ssh -o BatchMode=yes gpu-node0XX`. Docker works without sudo there. `/projects`
-is shared, but each node has its own `/tmp`. Run `inference serve/chat/batch` ON the GPU node.
-Pull the default image with `scripts/pull_image.sh <host>...`.
+Run `inference serve/chat/batch` on the GPU node. Pull the default image with
+`scripts/pull_image.sh [host...]`.
 
 ## Translate a request into this first
 
@@ -45,7 +42,7 @@ inference batch -m qwen3.5-35b-a3b --base-url http://127.0.0.1:8000/v1,http://12
 inference serve qwen3-8b --gpus 0,1 --vllm-arg=--kv-cache-dtype=fp8 --dry-run
 
 # structured output, 4 samples per row, spread over three nodes (run from any host)
-inference batch -m qwen3-8b --nodes gpu-node001,gpu-node004,gpu-node021 \
+inference batch -m qwen3-8b --nodes node-1,node-2,node-3 \
   -i in.jsonl -o out.jsonl --json-schema schema.json --n 4 --seed 1
 
 # what is in an output (counts, truncations, re-asks, tokens, which stack made it)
@@ -63,19 +60,19 @@ truncation at `--max-tokens`.
 ## Rules
 
 - Serve through `inference serve` / `Deployment`, not a hand-written `docker run`. The launcher
-  applies the fixes for this cluster (CUDA compat, private IPC, per-server node-local caches,
+  applies the driver and container fixes (CUDA compat, private IPC, per-server node-local caches,
   preset env). If you need the raw command, use `--dry-run`.
 - New model: add `configs/models/<key>.yaml` (fields = `ModelSpec` in `registry.py`; unknown
   fields are rejected) and a `models/<key>` symlink, or rely on HF download. Measure layouts
   with `inference bench` before claiming a preset is optimal. Record the numbers in a comment
-  in the preset and in the README table.
+  in the preset and in `docs/benchmarks.md`.
 - MoE models: set `data_parallel_size` (independent servers), unless a single-server
   layout is measured faster for that model.
 - Don't pass `--allow-mixed` to get past a refused resume: the refusal means the stack or settings
   changed; write a new output unless mixing is intended.
 - Base-model presets (`olmo3-1125-32b`, `olmo3-1025-7b`, `olmo2-1124-*`) have no chat template:
   their preset joins messages as raw text, so the output is a continuation, not an answer.
-- Keep BF16 KV as the default; FP8 KV is opt-in (README has the quality measurement).
+- Keep BF16 KV as the default; FP8 KV is opt-in (quality measurement in `docs/benchmarks.md`).
 - Big models (GLM-5.3-Flash, DSV4-Flash) take 5-15 min to start cold. Don't kill them before
   the preset's timeout; follow `logs/inference-<key>-<port>.log`.
 - Don't write outputs, caches or logs of project runs into this library. `.cache/`, `logs/`,

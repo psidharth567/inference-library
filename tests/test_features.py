@@ -269,3 +269,13 @@ def test_merge_prefers_success_across_shards(tmp_path):
 
 def test_strip_nodes():
     assert _strip_nodes(["batch", "--nodes", "a,b", "-m", "x", "--nodes=c"]) == ["batch", "-m", "x"]
+
+
+def test_missing_input_file_is_one_readable_error(tmp_path, capsys, monkeypatch):
+    from inference_lib.cli import main
+
+    monkeypatch.delenv("INFERENCE_DEBUG", raising=False)
+    with pytest.raises(SystemExit) as exit_info:
+        main(["batch", "-m", "qwen3-8b", "-i", "nope.jsonl", "-o", str(tmp_path / "out.jsonl"), "--dry-run"])
+    assert exit_info.value.code == 2
+    assert capsys.readouterr().err.strip() == "error: file not found: nope.jsonl"

@@ -30,7 +30,11 @@ from .client import completed_keys, format_summary, merge_jsonl, summarize
 from .registry import LIB_ROOT
 from .stamp import fingerprint_diff, meta_path, write_stamp
 
-SHARED_PREFIXES = ("/projects/",)
+
+def shared_prefixes() -> tuple[str, ...]:
+    """Mount points visible on every node: ``$INFERENCE_SHARED_DIRS``, colon-separated."""
+    dirs = os.environ.get("INFERENCE_SHARED_DIRS", "").split(":")
+    return tuple(d.rstrip("/") + "/" for d in dirs if d)
 
 
 def shard_dir(output: Path) -> Path:
@@ -75,9 +79,10 @@ def run(args: Any, argv: list[str], *, n_rows: int, log=print) -> int:
     nodes = [n.strip() for n in args.nodes.split(",") if n.strip()]
     output: Path = args.output.resolve()
     inp: Path = args.input.resolve()
+    shared = shared_prefixes()
     for p in (output, inp, LIB_ROOT, Path.cwd()):
-        if not str(p).startswith(SHARED_PREFIXES):
-            log(f"warning: {p} is not under {SHARED_PREFIXES}; the nodes may not see it")
+        if shared and not str(p).startswith(shared):
+            log(f"warning: {p} is not under {shared}; the nodes may not see it")
     sdir = shard_dir(output)
     sdir.mkdir(parents=True, exist_ok=True)
     final_jsonl = output if output.suffix == ".jsonl" else output.with_name(output.name + ".partial.jsonl")
