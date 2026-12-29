@@ -7,6 +7,9 @@
 - `INFERENCE_SHARED_DIRS`, to warn about paths that other nodes can't see.
 - Apache-2.0 license.
 
+### Changed
+- With fewer GPUs than a preset needs, tensor parallelism is lowered to fit instead of failing.
+
 ### Removed
 - The `glm-5.3-flash-legacy` and `deepseek-v4-flash-legacy` presets. Their images were never published.
 

@@ -18,7 +18,9 @@ models.
 | Serve models | Linux, NVIDIA GPUs, Docker with the NVIDIA Container Toolkit |
 | Run batch jobs against an existing server | Python 3.10 to 3.13 |
 
-The presets are tuned for 8x H100 80 GB. Use `--num-gpus` for fewer GPUs.
+The presets are tuned for 8x H100 80 GB. For fewer GPUs, add `--num-gpus 1` (or 2, 4): the layout is
+adjusted for you. The model still has to fit in GPU memory, so on one GPU start with a 7B to 14B model.
+DeepSeek-V4-Flash and GLM-5.3-Flash need all 8.
 
 ## Install
 

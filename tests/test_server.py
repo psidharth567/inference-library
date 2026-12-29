@@ -1,6 +1,8 @@
 import json
 import os
 
+import pytest
+
 from inference_lib.registry import REGISTRY
 from inference_lib.server import LaunchPlan, _mount_root, api_root, model_id_matches, prepare_tokenizer_override
 
@@ -104,3 +106,23 @@ def test_shared_prefixes_come_from_the_environment(monkeypatch):
     assert shared_prefixes() == ()
     monkeypatch.setenv("INFERENCE_SHARED_DIRS", "/shared:/scratch/")
     assert shared_prefixes() == ("/shared/", "/scratch/")
+
+
+@pytest.mark.parametrize("model", ["qwen3-14b", "gemma4-26b-a4b-it", "gemma4-31b-it"])
+def test_fewer_gpus_than_the_preset_lowers_tensor_parallel(model):
+    from inference_lib.server import Deployment
+
+    messages = []
+    dep = Deployment(model, gpus="0", image="img", log=messages.append)
+    assert len(dep.plans) == 1
+    assert "--tensor-parallel-size" not in dep.plans[0].args or (
+        dep.plans[0].args[dep.plans[0].args.index("--tensor-parallel-size") + 1] == "1"
+    )
+    assert "using 1 for 1 GPU(s)" in messages[0]
+
+
+def test_whole_node_models_still_refuse_one_gpu():
+    from inference_lib.server import Deployment
+
+    with pytest.raises(ValueError, match="not a multiple"):
+        Deployment("glm-5.3-flash", gpus="0", image="img")

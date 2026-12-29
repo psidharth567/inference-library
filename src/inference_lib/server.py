@@ -453,9 +453,22 @@ class Deployment:
         **plan_kwargs,
     ) -> None:
         spec = resolve_model(model) or generic_spec(model)
+        explicit = pick_gpus(gpus, 0) if gpus not in (None, "auto") else None
+        requested = len(explicit) if explicit else num_gpus
+        if (
+            tensor_parallel_size is None
+            and requested
+            and requested < spec.tensor_parallel_size
+            and not spec.enable_expert_parallel
+        ):
+            # Presets are tuned for 8 GPUs. With fewer than one server needs, use what there is.
+            tensor_parallel_size = 1 << (requested.bit_length() - 1)
+            (log or print)(
+                f"{spec.key}: preset uses tensor parallel {spec.tensor_parallel_size}, "
+                f"using {tensor_parallel_size} for {requested} GPU(s)"
+            )
         tp = tensor_parallel_size or spec.tensor_parallel_size
         per = tp * spec.data_parallel_size if spec.data_parallel_size else None
-        explicit = pick_gpus(gpus, 0) if gpus not in (None, "auto") else None
         want = len(explicit) if explicit else (num_gpus or per or tp)
         all_gpus = explicit or pick_gpus(None, want)
         if per is None:
