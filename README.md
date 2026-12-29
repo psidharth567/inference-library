@@ -1,15 +1,19 @@
 # inference-library
 
-Serve open models with vLLM and run large batch jobs from the command line, with settings for 21
-models.
+A lightweight wrapper around [vLLM](https://github.com/vllm-project/vllm) with packaged Docker images, so you
+can serve a model right away without solving version conflicts.
 
-- **One command to serve.** `inference serve qwen3-8b` picks free GPUs, starts a pinned vLLM container
-  and exposes an OpenAI-compatible API.
+vLLM, PyTorch, CUDA and Transformers have to match each other, and they often clash with what is already
+installed. Here they stay inside a pinned image. Your own environment only gets a small client, with no
+PyTorch or vLLM in it.
+
+- **One command to serve.** `inference serve qwen3-8b` pulls the image, picks free GPUs and exposes an
+  OpenAI-compatible API.
 - **Batch jobs that finish.** Results are saved row by row. A crashed server is restarted, and running
   the same command again resumes the job.
 - **Valid outputs.** JSON schemas and your own checks are applied to every answer, and bad answers are
   sent back to the model with the reason.
-- **Fast by default.** Each preset uses the GPU layout that measured fastest for that model.
+- **Presets for 21 models.** The larger ones use the GPU layout that measured fastest.
 
 ## Requirements
 
@@ -102,16 +106,20 @@ A preset is a short YAML file in [`configs/models/`](configs/models). [Benchmark
 has the throughput of the larger ones.
 Llama models are gated: accept the license on Hugging Face and set `HF_TOKEN`.
 
-## Troubleshooting
+## Good to know
 
-| Problem | Try |
-|---|---|
-| The server doesn't become ready | read `logs/inference-<model>-<port>.log`; the largest models take up to 15 minutes to start |
-| Out of memory | `--max-model-len`, `--gpu-memory-utilization` or more GPUs |
-| `docker: permission denied` | add your user to the `docker` group |
-| Answers are cut off (`finish_reason: length`) | raise `--max-tokens`, or add `--retry-on empty,length` |
-| Resuming is refused | the model, image or settings changed; write to a new file or pass `--allow-mixed` |
-| You want the exact Docker command | add `--dry-run` to `inference serve` |
+- **Several small servers beat one large one for MoE models.** vLLM runs MoE layers in lockstep across the
+  data-parallel ranks of a server. Four 2-GPU servers gave Qwen3.5-35B-A3B almost twice the throughput of
+  one 8-GPU server with the same tensor parallelism. The presets do this for you, and `batch` spreads
+  requests over the servers.
+- **Keep compile caches on a local disk, one per server.** Servers that share a cache, especially on
+  network storage, can load half-written kernels and fail with `CUDA driver error: file not found`. The
+  default location is safe. Keep this in mind if you set `INFERENCE_CACHE_DIR`.
+- **Check the tokenizer class when you add a Llama-based model.** Transformers 5 can rebuild
+  `LlamaTokenizerFast` with the wrong vocabulary type, and the output looks plausible but is wrong. Set
+  `tokenizer_class: PreTrainedTokenizerFast` in the preset, as for DeepSeek-R1-Distill-Llama-8B.
+- **FP8 KV cache isn't free.** `--vllm-arg=--kv-cache-dtype=fp8` raised throughput by 29 to 48%, but three
+  times as many answers hit the length limit in a GSM8K test. Check it on your task first.
 
 ## Documentation
 

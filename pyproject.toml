@@ -1,7 +1,7 @@
 [project]
 name = "inference-lib"
 version = "0.3.0"
-description = "vLLM serving with measured layouts, and resumable, validated batch generation for research workloads"
+description = "Lightweight wrapper around vLLM with packaged images: serve models and run batch jobs without version conflicts"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Sidharth Pulipaka" }]
