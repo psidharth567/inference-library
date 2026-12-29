@@ -7,7 +7,11 @@
 - `INFERENCE_SHARED_DIRS`, to warn about paths that other nodes can't see.
 - Apache-2.0 license.
 
+- Presets for Qwen3 0.6B, 1.7B and 4B, Llama 3.2 1B and 3B, and Llama 3.1 8B.
+
 ### Changed
+- CUDA compatibility libraries are used only on drivers older than 580. They fail on newer drivers and on
+  GeForce cards.
 - With fewer GPUs than a preset needs, tensor parallelism is lowered to fit instead of failing.
 
 ### Removed

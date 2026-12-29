@@ -1,0 +1,5 @@
+hf_repo: meta-llama/Llama-3.1-8B-Instruct
+description: Llama 3.1 8B Instruct (gated on Hugging Face, needs HF_TOKEN)
+tensor_parallel_size: 1
+recommended_gpus: 8
+max_model_len: 32768

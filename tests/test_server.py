@@ -26,6 +26,7 @@ def test_mount_root_for_hf_snapshot(tmp_path):
 
 
 def test_docker_command(tmp_path, monkeypatch):
+    monkeypatch.setattr("inference_lib.server.host_driver", lambda: 535)
     model = tmp_path / "m"
     model.mkdir()
     (model / "config.json").write_text("{}")
@@ -126,3 +127,24 @@ def test_whole_node_models_still_refuse_one_gpu():
 
     with pytest.raises(ValueError, match="not a multiple"):
         Deployment("glm-5.3-flash", gpus="0", image="img")
+
+
+def test_compat_libraries_only_on_old_drivers(tmp_path):
+    from inference_lib.server import base_env, host_driver
+
+    version = tmp_path / "version"
+    version.write_text(
+        "NVRM version: NVIDIA UNIX x86_64 Kernel Module  535.288.01  Release Build\nGCC version: 13.2.0\n"
+    )
+    assert host_driver(str(version)) == 535
+    version.write_text("NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  615.78.08  Release Build\n")
+    assert host_driver(str(version)) == 615
+    assert host_driver(str(tmp_path / "missing")) is None
+    assert "compat" in base_env(535)["LD_LIBRARY_PATH"]
+    assert "LD_LIBRARY_PATH" not in base_env(615)
+
+
+@pytest.mark.parametrize("model", ["qwen3-0.6b", "llama-3.2-1b-instruct", "llama-3.2-3b-instruct"])
+def test_small_models_serve_on_one_gpu_by_default(model):
+    spec = REGISTRY[model]
+    assert (spec.tensor_parallel_size, spec.recommended_gpus) == (1, 1)

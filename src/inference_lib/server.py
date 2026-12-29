@@ -5,7 +5,7 @@ runs a ``vllm`` binary from ``$INFERENCE_VLLM_BIN`` or ``PATH`` instead.
 
 Host notes baked in here (8xH100, driver 535 / CUDA 12.2):
 - the image ships CUDA 13 user-space; ``/usr/local/cuda/compat`` provides the
-  forward-compatible driver libs, so it goes first on ``LD_LIBRARY_PATH``;
+  forward-compatible driver libs, so it goes first on ``LD_LIBRARY_PATH`` on older drivers;
 - containers run as the calling user (no root-owned files on shared storage) with a
   private IPC namespace: with ``--ipc=host`` systemd-logind's RemoveIPC deletes the
   user's semaphores in /dev/shm when any ssh session of that user ends, which kills
@@ -19,6 +19,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -46,11 +47,33 @@ def cache_root() -> Path:
 
 
 CONTAINER_PREFIX = "inference-"
+# First driver branch that runs the image's CUDA 13 natively.
+NATIVE_DRIVER = 580
+COMPAT_LIBS = "/usr/local/cuda/compat:/usr/local/cuda/lib64"
 BASE_ENV = {
-    "LD_LIBRARY_PATH": "/usr/local/cuda/compat:/usr/local/cuda/lib64",
     # cold starts of the 150-300 GB models (weights from shared storage + kernel JIT) exceed the 600s default
     "VLLM_ENGINE_READY_TIMEOUT_S": "3600",
 }
+
+
+def host_driver(path: str = "/proc/driver/nvidia/version") -> int | None:
+    """Major version of the NVIDIA kernel driver, or None if there is none to read."""
+    try:
+        match = re.search(r"\s(\d{3})\.\d+", Path(path).read_text())
+    except OSError:
+        return None
+    return int(match.group(1)) if match else None
+
+
+def base_env(driver: int | None) -> dict[str, str]:
+    """Launcher defaults for the container environment.
+
+    Older datacenter drivers need the image's forward-compatibility libraries. They must not be
+    used otherwise: GeForce cards don't support them, and they break newer drivers.
+    """
+    if driver is not None and driver >= NATIVE_DRIVER:
+        return dict(BASE_ENV)
+    return {"LD_LIBRARY_PATH": COMPAT_LIBS, **BASE_ENV}
 
 
 # ---------------------------------------------------------------- probing
@@ -200,7 +223,7 @@ class LaunchPlan:
         self.served_model_name = served_model_name or self.spec.served_model_name or self.spec.key
         self.name = name or f"{CONTAINER_PREFIX}{self.spec.key}-{port}"
         self.home = cache_root() / self.name
-        self.env = {**({} if self.spec.keep_image_env else BASE_ENV), **self.spec.env, **(env or {})}
+        self.env = {**({} if self.spec.keep_image_env else base_env(host_driver())), **self.spec.env, **(env or {})}
         extra = list(vllm_args or [])
         tok = prepare_tokenizer_override(self.spec, self.model_path)
         if tok is not None and "--tokenizer" not in extra:

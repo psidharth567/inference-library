@@ -1,6 +1,6 @@
 # inference-library
 
-Serve open models with vLLM and run large batch jobs from the command line, with tuned settings for 15
+Serve open models with vLLM and run large batch jobs from the command line, with settings for 21
 models.
 
 - **One command to serve.** `inference serve qwen3-8b` picks free GPUs, starts a pinned vLLM container
@@ -21,6 +21,9 @@ models.
 The presets are tuned for 8x H100 80 GB. For fewer GPUs, add `--num-gpus 1` (or 2, 4): the layout is
 adjusted for you. The model still has to fit in GPU memory, so on one GPU start with a 7B to 14B model.
 DeepSeek-V4-Flash and GLM-5.3-Flash need all 8.
+
+On a consumer GPU, start with `qwen3-0.6b`, `qwen3-1.7b` or `llama-3.2-1b-instruct`, and lower
+`--max-model-len` if memory runs out. GeForce cards need driver 580 or newer.
 
 ## Install
 
@@ -92,11 +95,12 @@ and rejects four rows. Running the job again sends only those four requests and 
 
 ## Models
 
-Qwen3 (8B, 14B, 32B), Qwen3.5 (9B, 35B-A3B), Gemma 4 (26B-A4B, 31B), OLMo 2 and 3 (7B, 13B, 32B),
+Qwen3 (0.6B, 1.7B, 4B, 8B, 14B, 32B), Llama 3 (1B, 3B, 8B), Qwen3.5 (9B, 35B-A3B), Gemma 4 (26B-A4B, 31B), OLMo 2 and 3 (7B, 13B, 32B),
 DeepSeek-R1-Distill-Llama-8B, DeepSeek-V4-Flash and GLM-5.3-Flash.
 
 A preset is a short YAML file in [`configs/models/`](configs/models). [Benchmarks](docs/benchmarks.md)
-has the throughput of each one.
+has the throughput of the larger ones.
+Llama models are gated: accept the license on Hugging Face and set `HF_TOKEN`.
 
 ## Troubleshooting
 
